@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>DocBuilder Preview</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f8fafc;
+        --text: #0f172a;
+        --muted: #64748b;
+        --border: #e2e8f0;
+        --code-bg: #f1f5f9;
+        --link: #2563eb;
+        --blockquote: #475569;
+      }
+
+      :root[data-mode="dark"] {
+        color-scheme: dark;
+        --bg: #0f172a;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --border: #334155;
+        --code-bg: #1e293b;
+        --link: #60a5fa;
+        --blockquote: #cbd5e1;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        background: var(--bg);
+        color: var(--text);
+        font-family: Inter, system-ui, -apple-system, sans-serif;
+      }
+
+      body {
+        overflow-y: auto;
+      }
+
+      .container {
+        max-width: 52rem;
+        margin: 0 auto;
+        padding: 2rem 2.5rem 3rem;
+      }
+
+      .empty {
+        text-align: center;
+        color: var(--muted);
+        padding: 4rem 1rem;
+        font-size: 0.9375rem;
+        line-height: 1.6;
+      }
+
+      .content :is(h1, h2, h3, h4) {
+        margin: 1.5rem 0 0.75rem;
+        line-height: 1.3;
+        font-weight: 700;
+      }
+
+      .content h1 {
+        font-size: 1.75rem;
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 0.5rem;
+      }
+
+      .content h2 {
+        font-size: 1.375rem;
+      }
+
+      .content h3 {
+        font-size: 1.125rem;
+      }
+
+      .content p,
+      .content ul,
+      .content ol,
+      .content pre,
+      .content blockquote {
+        margin: 0 0 1rem;
+        line-height: 1.7;
+        font-size: 0.9375rem;
+      }
+
+      .content ul,
+      .content ol {
+        padding-left: 1.5rem;
+      }
+
+      .content li {
+        margin: 0.25rem 0;
+      }
+
+      .content a {
+        color: var(--link);
+        text-decoration: underline;
+      }
+
+      .content code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.85em;
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 0.1em 0.35em;
+      }
+
+      .content pre {
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 1rem;
+        overflow-x: auto;
+      }
+
+      .content pre code {
+        border: none;
+        padding: 0;
+        background: transparent;
+      }
+
+      .content blockquote {
+        border-left: 3px solid var(--border);
+        padding-left: 1rem;
+        color: var(--blockquote);
+      }
+
+      .content img {
+        max-width: 100%;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+      }
+
+      .content hr {
+        border: none;
+        border-top: 1px solid var(--border);
+        margin: 2rem 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div id="root" class="empty">ドキュメントを読み込み中...</div>
+    </div>
+    <script>
+      const params = new URLSearchParams(window.location.search);
+      const mode = params.get("mode") === "dark" ? "dark" : "light";
+      document.documentElement.dataset.mode = mode;
+
+      function escapeHtml(text) {
+        return text
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function inlineMarkdown(text) {
+        let html = escapeHtml(text);
+        html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img alt="$1" src="$2" />');
+        html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+        html = html.replace(/`([^`]+)`/g, "<code>$1</code>");
+        html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+        html = html.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+        return html;
+      }
+
+      function renderMarkdown(markdown) {
+        const root = document.getElementById("root");
+        if (!markdown || !markdown.trim()) {
+          root.className = "empty";
+          root.textContent = "プレビューするドキュメントがありません";
+          return;
+        }
+
+        const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+        const blocks = [];
+        let index = 0;
+
+        while (index < lines.length) {
+          const line = lines[index];
+
+          if (/^```/.test(line)) {
+            const codeLines = [];
+            index += 1;
+            while (index < lines.length && !/^```/.test(lines[index])) {
+              codeLines.push(lines[index]);
+              index += 1;
+            }
+            index += 1;
+            blocks.push(
+              `<pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`,
+            );
+            continue;
+          }
+
+          if (/^#{1,6}\s/.test(line)) {
+            const level = line.match(/^#+/)[0].length;
+            const text = line.replace(/^#{1,6}\s+/, "");
+            blocks.push(`<h${level}>${inlineMarkdown(text)}</h${level}>`);
+            index += 1;
+            continue;
+          }
+
+          if (/^(-{3,}|\*{3,}|_{3,})$/.test(line.trim())) {
+            blocks.push("<hr />");
+            index += 1;
+            continue;
+          }
+
+          if (/^>\s?/.test(line)) {
+            const quoteLines = [];
+            while (index < lines.length && /^>\s?/.test(lines[index])) {
+              quoteLines.push(lines[index].replace(/^>\s?/, ""));
+              index += 1;
+            }
+            blocks.push(
+              `<blockquote><p>${inlineMarkdown(quoteLines.join(" "))}</p></blockquote>`,
+            );
+            continue;
+          }
+
+          if (/^[-*+]\s+/.test(line)) {
+            const items = [];
+            while (index < lines.length && /^[-*+]\s+/.test(lines[index])) {
+              items.push(
+                `<li>${inlineMarkdown(lines[index].replace(/^[-*+]\s+/, ""))}</li>`,
+              );
+              index += 1;
+            }
+            blocks.push(`<ul>${items.join("")}</ul>`);
+            continue;
+          }
+
+          if (/^\d+\.\s+/.test(line)) {
+            const items = [];
+            while (index < lines.length && /^\d+\.\s+/.test(lines[index])) {
+              items.push(
+                `<li>${inlineMarkdown(lines[index].replace(/^\d+\.\s+/, ""))}</li>`,
+              );
+              index += 1;
+            }
+            blocks.push(`<ol>${items.join("")}</ol>`);
+            continue;
+          }
+
+          if (!line.trim()) {
+            index += 1;
+            continue;
+          }
+
+          const paragraph = [];
+          while (
+            index < lines.length &&
+            lines[index].trim() &&
+            !/^#{1,6}\s/.test(lines[index]) &&
+            !/^```/.test(lines[index]) &&
+            !/^[-*+]\s+/.test(lines[index]) &&
+            !/^\d+\.\s+/.test(lines[index]) &&
+            !/^>\s?/.test(lines[index])
+          ) {
+            paragraph.push(lines[index]);
+            index += 1;
+          }
+          blocks.push(`<p>${inlineMarkdown(paragraph.join(" "))}</p>`);
+        }
+
+        root.className = "content";
+        root.innerHTML = blocks.join("");
+      }
+
+      window.__DOCBUILDER_SET_MARKDOWN__ = renderMarkdown;
+    </script>
+  </body>
+</html>

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>DocBuilder Browser</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f1f5f9;
+        --text: #0f172a;
+        --muted: #64748b;
+        --border: #cbd5e1;
+      }
+
+      :root[data-mode="dark"] {
+        color-scheme: dark;
+        --bg: #0f172a;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --border: #475569;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        background: var(--bg);
+        color: var(--text);
+        font-family: Inter, system-ui, -apple-system, sans-serif;
+      }
+
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem;
+      }
+
+      .panel {
+        max-width: 360px;
+        text-align: center;
+      }
+
+      .icon {
+        width: 48px;
+        height: 48px;
+        margin: 0 auto 1rem;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        display: grid;
+        place-items: center;
+        color: var(--muted);
+        font-size: 1.25rem;
+      }
+
+      h1 {
+        margin: 0 0 0.5rem;
+        font-size: 1rem;
+        font-weight: 600;
+      }
+
+      p {
+        margin: 0;
+        font-size: 0.875rem;
+        line-height: 1.6;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="panel">
+      <div class="icon" aria-hidden="true">🌐</div>
+      <h1 id="title">Browser</h1>
+      <p id="hint">Enter a URL on the left and click Go.</p>
+    </div>
+    <script>
+      const params = new URLSearchParams(window.location.search);
+      const mode = params.get("mode") === "dark" ? "dark" : "light";
+      const lang = params.get("lang") === "ja" ? "ja" : "en";
+      document.documentElement.dataset.mode = mode;
+      document.documentElement.lang = lang;
+
+      const copy = {
+        en: {
+          title: "Browser",
+          hint: "Enter a URL on the left and click Go.",
+        },
+        ja: {
+          title: "ブラウザ",
+          hint: "左のパネルで URL を入力して「移動」を押してください。",
+        },
+      };
+
+      document.getElementById("title").textContent = copy[lang].title;
+      document.getElementById("hint").textContent = copy[lang].hint;
+    </script>
+  </body>
+</html>

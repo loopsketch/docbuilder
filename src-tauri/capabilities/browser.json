@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "browser",
+  "description": "Capability for browser webviews on remote sites",
+  "windows": ["main", "browser-*"],
+  "webviews": ["browser-*"],
+  "local": true,
+  "remote": {
+    "urls": ["https://**", "http://**"]
+  },
+  "permissions": [
+    "core:default",
+    "allow-recorder-commands"
+  ]
+}
