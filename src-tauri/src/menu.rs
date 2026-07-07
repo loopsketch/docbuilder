@@ -1,13 +1,16 @@
-use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Wry};
+
+#[cfg(target_os = "macos")]
+use tauri::menu::AboutMetadata;
 
 use crate::i18n;
 use crate::settings::{self, Language};
 
 const SETTINGS_MENU_ID: &str = "open_settings";
-const FILE_NEW_ID: &str = "file_new";
-const FILE_OPEN_ID: &str = "file_open";
-const FILE_SAVE_ID: &str = "file_save";
+const FILE_NEW_ID: &str = "app.file.new";
+const FILE_OPEN_ID: &str = "app.file.open";
+const FILE_SAVE_ID: &str = "app.file.save";
 
 pub fn rebuild_menu(app: &AppHandle) -> Result<(), String> {
     let language = settings::current_language(app);
@@ -50,19 +53,6 @@ pub fn build_menu(app: &AppHandle, language: Language) -> tauri::Result<Menu<Wry
     let file_save =
         MenuItem::with_id(app, FILE_SAVE_ID, strings.file_save, true, Some("CmdOrCtrl+S"))?;
 
-    let file_menu = Submenu::with_items(
-        app,
-        strings.file_menu,
-        true,
-        &[&file_new, &file_open, &file_save],
-    )?;
-
-    let about_metadata = AboutMetadata {
-        name: Some("docbuilder".into()),
-        version: Some(env!("CARGO_PKG_VERSION").into()),
-        ..Default::default()
-    };
-
     #[cfg(target_os = "macos")]
     let menu = Menu::with_items(
         app,
@@ -72,7 +62,15 @@ pub fn build_menu(app: &AppHandle, language: Language) -> tauri::Result<Menu<Wry
                 "docbuilder",
                 true,
                 &[
-                    &PredefinedMenuItem::about(app, None, Some(about_metadata))?,
+                    &PredefinedMenuItem::about(
+                        app,
+                        None,
+                        Some(AboutMetadata {
+                            name: Some("docbuilder".into()),
+                            version: Some(env!("CARGO_PKG_VERSION").into()),
+                            ..Default::default()
+                        }),
+                    )?,
                     &PredefinedMenuItem::separator(app)?,
                     &settings_item,
                     &PredefinedMenuItem::separator(app)?,
@@ -82,7 +80,12 @@ pub fn build_menu(app: &AppHandle, language: Language) -> tauri::Result<Menu<Wry
                     &PredefinedMenuItem::quit(app, None)?,
                 ],
             )?,
-            &file_menu,
+            &Submenu::with_items(
+                app,
+                strings.file_menu,
+                true,
+                &[&file_new, &file_open, &file_save],
+            )?,
             &edit_menu(app, strings.edit_menu)?,
         ],
     )?;
