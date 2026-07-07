@@ -4,7 +4,7 @@
 
 - Node.js 18+
 - Rust 1.70+
-- macOS（WKWebView）
+- macOS（WKWebView）/ Windows11 (WebView2)
 
 ## セットアップ
 

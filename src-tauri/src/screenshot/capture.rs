@@ -2,9 +2,9 @@ use std::fs;
 use std::path::PathBuf;
 
 use tauri::{AppHandle, Manager};
-use xcap::Window;
+use xcap::Monitor;
 
-use crate::browser::{BrowserManager, SIDEBAR_WIDTH};
+use crate::browser::SIDEBAR_WIDTH;
 use crate::models::StepTarget;
 use crate::settings::Language;
 
@@ -67,20 +67,15 @@ pub fn capture_browser_window(
         return capture_embedded_browser(app, session_id, image_id);
     }
 
-    let title_marker = browser_window_title(window_id);
-    let windows = Window::all().map_err(|e| format!("ウィンドウ一覧の取得に失敗: {e}"))?;
-
-    let window = windows
-        .into_iter()
-        .find(|window| {
-            window
-                .title()
-                .map(|title| title.contains(&title_marker))
-                .unwrap_or(false)
-        })
+    let label = browser_window_label(window_id);
+    let window = app
+        .get_webview_window(&label)
         .ok_or_else(|| format!("ブラウザウィンドウが見つかりません: {window_id}"))?;
 
-    save_window_capture(&window, app, session_id, image_id)
+    let (x, y, width, height) = window_capture_bounds(window.outer_position(), window.outer_size())?;
+    let image = capture_region_from_monitor(x, y, width, height)?;
+
+    save_image_to_session(&image, app, session_id, image_id)
 }
 
 fn capture_embedded_browser(
@@ -88,19 +83,15 @@ fn capture_embedded_browser(
     session_id: &str,
     image_id: &str,
 ) -> Result<PathBuf, String> {
-    let shell = BrowserManager::main_shell_window(app)?;
+    let shell = app
+        .get_webview("main")
+        .ok_or_else(|| "Main window not found".to_string())?
+        .window();
     let scale = shell.scale_factor().map_err(|e| e.to_string())?;
     let sidebar_px = (SIDEBAR_WIDTH * scale).round() as u32;
 
-    let windows = Window::all().map_err(|e| format!("ウィンドウ一覧の取得に失敗: {e}"))?;
-    let window = windows
-        .into_iter()
-        .find(|window| window.title().map(|title| title == "docbuilder").unwrap_or(false))
-        .ok_or_else(|| "メインウィンドウが見つかりません".to_string())?;
-
-    let image = window
-        .capture_image()
-        .map_err(|e| format!("スクリーンショットの取得に失敗: {e}"))?;
+    let (x, y, width, height) = window_capture_bounds(shell.outer_position(), shell.outer_size())?;
+    let image = capture_region_from_monitor(x, y, width, height)?;
 
     let width = image.width();
     let height = image.height();
@@ -114,17 +105,45 @@ fn capture_embedded_browser(
     save_image_to_session(&cropped, app, session_id, image_id)
 }
 
-fn save_window_capture(
-    window: &Window,
-    app: &AppHandle,
-    session_id: &str,
-    image_id: &str,
-) -> Result<PathBuf, String> {
-    let image = window
-        .capture_image()
-        .map_err(|e| format!("スクリーンショットの取得に失敗: {e}"))?;
+fn browser_window_label(window_id: &str) -> String {
+    format!("browser-{window_id}")
+}
 
-    save_image_to_session(&image, app, session_id, image_id)
+fn window_capture_bounds<E1, E2>(
+    outer_position: Result<tauri::PhysicalPosition<i32>, E1>,
+    outer_size: Result<tauri::PhysicalSize<u32>, E2>,
+) -> Result<(i32, i32, u32, u32), String>
+where
+    E1: ToString,
+    E2: ToString,
+{
+    let pos = outer_position.map_err(|e| e.to_string())?;
+    let size = outer_size.map_err(|e| e.to_string())?;
+    Ok((pos.x, pos.y, size.width, size.height))
+}
+
+fn capture_region_from_monitor(x: i32, y: i32, width: u32, height: u32) -> Result<image::RgbaImage, String> {
+    let monitor = Monitor::from_point(x + 1, y + 1)
+        .map_err(|e| format!("モニター情報の取得に失敗: {e}"))?;
+
+    let mx = monitor.x().map_err(|e| e.to_string())?;
+    let my = monitor.y().map_err(|e| e.to_string())?;
+    let mw = monitor.width().map_err(|e| e.to_string())?;
+    let mh = monitor.height().map_err(|e| e.to_string())?;
+
+    let rel_x = (x - mx).max(0) as u32;
+    let rel_y = (y - my).max(0) as u32;
+
+    let capture_width = width.min(mw.saturating_sub(rel_x));
+    let capture_height = height.min(mh.saturating_sub(rel_y));
+
+    if capture_width == 0 || capture_height == 0 {
+        return Err("キャプチャ領域が画面外です".to_string());
+    }
+
+    monitor
+        .capture_region(rel_x, rel_y, capture_width, capture_height)
+        .map_err(|e| format!("スクリーンショットの取得に失敗: {e}"))
 }
 
 fn save_image_to_session(
